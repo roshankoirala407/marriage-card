@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marriage Card Game</title>
+<meta name="claude:search" content="A Marriage rummy card game against three bots. Draw, discard, show sequences or dublees, then finish the hand. Green felt table.">
+<style>
+*{box-sizing:border-box}
+:root{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{margin:0;padding:8px;background:#14112b;color:#fff;font:14px system-ui,sans-serif;user-select:none}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}
+#table{position:relative;max-width:1000px;margin:auto;height:max(380px,56vw);max-height:480px;border-radius:200px/160px;background:radial-gradient(#3b4aa0,#202866);border:12px solid #7a3e2b;box-shadow:0 0 0 3px #f2c879,0 14px 30px #000a}
+#bots .box{position:absolute;text-align:center;transform:translate(-50%,0);font-size:12px;max-width:170px;z-index:2}
+.av{width:44px;height:44px;border-radius:50%;margin:auto;display:grid;place-items:center;font-size:24px;background:#f2c879;border:3px solid #fff5}
+.on .av{box-shadow:0 0 0 4px #5ef2a0,0 0 18px #5ef2a0}
+.m{display:inline-block;background:#fff;color:#111;border-radius:4px;padding:0 3px;margin:1px;font-size:10px}
+#mid{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);text-align:center}
+#mid .row{gap:18px}
+#msg{color:#f2c879;font-weight:700}
+button,select{background:#f2c879;color:#231507;border:0;border-radius:20px;padding:9px 14px;font-weight:700;box-shadow:0 3px 0 #8d6428}
+button:disabled{opacity:.35}
+.card{position:relative;flex:none;width:62px;height:90px;border-radius:8px;background:#fffdf7;color:#161616;border:1px solid #999;box-shadow:-2px 2px 6px #0006;cursor:pointer}
+.card b{position:absolute;left:4px;top:3px;line-height:1;text-align:center;font-size:15px}
+.card i{position:absolute;inset:22px 5px 6px 17px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;font-style:normal;font-size:12px;line-height:13px}
+.card i span{width:50%;text-align:center}
+.card i.big{font-size:30px;line-height:1;align-items:center}
+.red{color:#d0202c}.back{background:repeating-linear-gradient(45deg,#8d2440,#8d2440 5px,#6c1830 5px,#6c1830 10px);border:3px solid #f2c879;color:#fff;display:grid;place-items:center;font-weight:700}
+#hand{display:flex;justify-content:center;padding:22px 0 14px;min-height:126px}
+#hand .card{transform-origin:50% 300%}
+#hand .sel{top:-18px;outline:3px solid #5ef2a0}
+.maal{outline:3px solid #f2a900}
+#log{max-width:600px;margin:auto;max-height:90px;overflow:auto;font-size:12px;background:#0005;border-radius:10px;padding:8px}
+.card{width:66px;height:92px;background:linear-gradient(135deg,#fff,#f6f3ea);font-family:Georgia,serif;touch-action:none}
+.card b{font-size:14px;left:3px}.card b.z{left:auto;top:auto;right:3px;bottom:3px;transform:rotate(180deg)}
+.card u{position:absolute;transform:translate(-50%,-50%);text-decoration:none;font-size:14px;line-height:1}
+.card u.ace{font-size:36px}
+.card s{position:absolute;inset:9px 15px;border:2px solid #c9972e;background:repeating-linear-gradient(45deg,#f7d774,#f7d774 4px,#fbe9ad 4px,#fbe9ad 8px);text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:space-around;font-size:17px;font-weight:700}
+.card s em{font-style:normal;line-height:1}.card s em+em{transform:rotate(180deg)}
+.new{box-shadow:0 0 10px 4px #5ef2a0}
+#play{display:grid;grid-template-columns:150px 1fr 120px;gap:18px;align-items:center}
+#side{display:flex;flex-direction:column;gap:12px}
+#hist{height:max(380px,56vw);max-height:480px;overflow:auto;background:#0006;border:1px solid #f2c879;border-radius:14px;padding:8px;font-size:12px}
+#hist div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #fff2}
+#hist span{background:#fff;color:#111;border-radius:4px;padding:0 5px;font-weight:700}#hist span.red{color:#d0202c}
+#table{width:100%;background:radial-gradient(ellipse,#4556b4,#1c2359 75%)}
+#table::before{content:"♠ ♥ ♣ ♦";position:absolute;inset:18px;border:2px solid #f2c87966;border-radius:inherit;display:flex;align-items:flex-end;justify-content:center;padding-bottom:22px;font-size:28px;color:#f2c87955;pointer-events:none}
+@media(max-width:700px){#play{grid-template-columns:1fr}#side{flex-direction:row;flex-wrap:wrap;justify-content:center}#hist{height:90px}}
+#hand .card{transition:top .15s,margin .2s}
+#stock,#disc{touch-action:none}
+</style></head><body>
+<div class="row"><b>♠ MARRIAGE ♥</b><select id="n" aria-label="players"><option>2</option><option>3</option><option>4</option><option selected>5</option></select><button id="new">New Hand</button><button id="snd">🔊</button></div>
+<div id="play"><div id="hist"></div><div id="table"><div id="bots"></div><div id="mid"><div class="row"><div id="stock" class="card back"></div><div id="disc" class="card"></div></div><div id="msg"></div><div id="info"></div></div></div>
+<div id="side"><button id="seq">Show Sequence</button><button id="dub">Show Dublee</button><button id="grp">Group</button><button id="drop">Throw Card</button><button id="fin">Finish</button></div></div>
+<div id="hand"></div>
+<div id="log"></div>
+<script>
+const S=["♠","♥","♦","♣"],$=id=>document.getElementById(id);
+const L=r=>({0:"J★",1:"A",11:"J",12:"Q",13:"K"})[r]||r,N=c=>c.rank?L(c.rank)+c.suit:"Joker";
+let P,stock,pile,tip,turn,drawn,sel,over,timer;
+const log=m=>{const d=document.createElement("div");d.textContent=m;$("log").prepend(d)};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function maal(c){if(!tip)return false;if(!c.rank)return true;const d=(c.rank-tip.rank+13)%13;return c.rank===tip.rank||(c.suit===tip.suit&&(d===1||d===12))}
+function run(cs){const r=cs.map(c=>c.rank);if(new Set(r).size<r.length)return false;
+  return [r,r.map(x=>x===1?14:x)].some(v=>Math.max(...v)-Math.min(...v)<=2)}
+const same=(cs,k)=>cs.every(c=>c[k]===cs[0][k]);
+const pure=t=>same(t,"suit")&&(same(t,"rank")||run(t));
+function any(t){const n=t.filter(c=>!maal(c));if(pure(t)||n.length<2)return true;
+  if(same(n,"suit")&&run(n))return true;
+  return same(n,"rank")&&new Set(n.map(c=>c.suit)).size===n.length}
+// backtracking: find `need` separate 3-card melds
+function solve(cards,need,ok,exact){
+  if(!need)return[];
+  if(cards.length<need*3)return null;
+  const[a,...rest]=cards;
+  for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++){
+    const t=[a,rest[i],rest[j]];if(!ok(t))continue;
+    const more=solve(rest.filter((_,k)=>k!==i&&k!==j),need-1,ok,exact);
+    if(more)return[t,...more]}
+  return exact?null:solve(rest,need,ok,exact)}
+const opening=p=>solve(p.hand,3,pure,false);
+function pairs(h){const n={};h.forEach(c=>n[N(c)]=(n[N(c)]||0)+1);return Object.values(n).reduce((s,v)=>s+(v>>1),0)}
+function finishCard(p){if(p.open!=="seq"||p.hand.length%3!==1)return null;
+  return p.hand.find(d=>solve(p.hand.filter(c=>c!==d),(p.hand.length-1)/3,any,true))||null}
+function points(p){if(!p.open)return 0;
+  const all=[...p.hand,...p.melds.flat()],n=f=>all.filter(f).length,T=(t,v)=>t[Math.min(v,t.length-1)];
+  const at=d=>n(c=>c.suit===tip.suit&&c.rank===(tip.rank-1+d+13)%13+1);
+  let a=at(0),b=at(1),c=at(-1);const red=x=>x==="♥"||x==="♦";
+  const m=Math.min(a,b,c,2);a-=m;b-=m;c-=m;
+  const tun=p.melds.filter(t=>same(t,"suit")&&same(t,"rank")).length;
+  return T([0,10,25],m)+T([0,3,8],a)+T([0,2,5,10],b)+T([0,2,5,10],c)+T([0,5,15,55],tun)
+   +T([0,5,15,35],n(x=>x.rank===tip.rank&&x.suit!==tip.suit&&red(x.suit)===red(tip.suit)))+T([0,5,15,35],n(x=>!x.rank))}
+function win(p,why){over=true;clearTimeout(timer);tune([523,659,784,1046,1318]);log(`Points: ${P.map(q=>q.name+" "+points(q)).join(", ")}`);log(`🏆 ${p.name} wins (${why}). Tiplu was ${N(tip)}.`);render()}
+function open(p,m=opening(p)){if(!m||p.open)return false;const used=m.flat();
+  p.hand=p.hand.filter(c=>!used.includes(c));p.open="seq";tune([523,659,784]);p.melds=m;log(`${p.name} showed 3 pure sequences.`);return true}
+function dublee(p){if(p.open||pairs(p.hand)<7)return false;p.open="dub";log(`${p.name} declared Dublee.`);
+  if(pairs(p.hand)>=8)win(p,"8 pairs");return true}
+function start(){
+  clearTimeout(timer);const d=[];let id=0;
+  for(let n=0;n<3;n++)for(const suit of S)for(let rank=1;rank<=13;rank++)d.push({id:id++,suit,rank});
+  for(let k=0;k<3;k++)d.push({id:id++,suit:"★",rank:0});
+  shuffle(d);P=["You","Bot 1","Bot 2","Bot 3","Bot 4"].slice(0,+$("n").value).map(name=>({name,hand:d.splice(0,21),open:"",melds:[]}));
+  pile=[d.pop()];tip=d.splice(d.findIndex(c=>c.rank),1)[0];stock=d;turn=0;drawn=false;$("hist").innerHTML="<b>Thrown cards</b>";sel=new Set();fresh=null;over=false;$("log").textContent="";
+  log("New hand. Your turn: draw a card.");render()}
+function take(fromPile){
+  if(!stock.length&&pile.length>1){const top=pile.pop();stock=shuffle(pile);pile=[top]}
+  return(fromPile?pile:stock).pop()}
+function afterDraw(p){if(p.open==="dub"&&pairs(p.hand)>=8){win(p,"8 pairs");return}render()}
+function draw(fromPile,at){if(over||turn||drawn||(fromPile&&!pile.length))return;
+  const src=rect($(fromPile?"disc":"stock"));
+  const c=take(fromPile);if(!c)return;P[0].hand.splice(at??P[0].hand.length,0,c);drawn=true;fresh=c.id;sel.clear();paper(.18,1800,4200);log(`You drew ${N(c)}.`);afterDraw(P[0]);if(at==null)fly(c,src,rect($("hand").lastElementChild))}
+function next(){turn=(turn+1)%P.length;drawn=false;fresh=null;render();if(turn)timer=setTimeout(bot,1600)}
+function score(c,h){if(maal(c)&&P[turn].open)return 99;
+  return h.reduce((s,o)=>{if(o===c)return s;const g=Math.abs(o.rank-c.rank);
+  if(o.suit===c.suit)return s+(g===0?3:g<3?3-g:0);return s+(g===0&&P[turn].open==="seq"?1:0)},0)}
+function bot(){const p=P[turn],top=pile[pile.length-1],pick=!!top&&score(top,[...p.hand,top])>=4,c=take(pick);if(c)p.hand.push(c);
+  if(c)log(pick?`${p.name} picked choice card ${N(c)}.`:`${p.name} picked a card from the deck.`);
+  if(p.open==="dub"&&pairs(p.hand)>=8)return win(p,"8 pairs");
+  if(!open(p))dublee(p);if(over)return;
+  const f=finishCard(p);if(f)return win(p,"all melded");
+  const h=p.hand,d=h.reduce((a,b)=>score(b,h)<score(a,h)?b:a);
+  h.splice(h.indexOf(d),1);const from=rect($("bots").children[turn-1]);pile.push(d);record(p.name,d);paper(.24,3500,900);fly(d,from,rect($("disc")));log(`${p.name} discarded ${N(d)}.`);
+  if(!h.length)return win(p,"no cards left");next()}
+const PIP={2:"11 17",3:"11 14 17",4:"01 21 07 27",5:"01 21 14 07 27",6:"01 21 04 24 07 27",7:"01 21 12 04 24 07 27",8:"01 21 12 04 24 16 07 27",9:"01 21 03 23 14 05 25 07 27",10:"01 21 12 03 23 05 25 16 07 27"};
+function record(who,c){const d=document.createElement("div");d.innerHTML=`${who}<span class="${c.suit==="♥"||c.suit==="♦"?"red":""}">${N(c)}</span>`;$("hist").children[0].after(d)}
+function face(el,c,cls){el.className="card "+(c?(c.suit==="♥"||c.suit==="♦"?"red ":""):"back ")+cls;
+  if(!c){el.innerHTML="";return}
+  const r=c.rank,i=`${r?L(r):"★"}<br>${c.suit}`;
+  const art=r===1?`<u class="ace" style="left:50%;top:50%">${c.suit}</u>`:PIP[r]?PIP[r].split(" ").map(q=>`<u style="left:${30+q[0]*20}%;top:${14+q[1]*10.3}%;${q[1]>4?"rotate:180deg":""}">${c.suit}</u>`).join(""):`<s>${`<em>${r===13?"♔":r===12?"♕":r===11?"⚔":"🃏"}<br>${r?L(r):"★"}</em>`.repeat(2)}</s>`;
+  el.innerHTML=`<b>${i}</b>${art}<b class="z">${i}</b>`}
+let audio,mute=false,fresh,dragging=false;
+function beep(f,d=.08,at=0,type="triangle"){if(mute)return;try{audio||=new(window.AudioContext||window.webkitAudioContext)();audio.resume();
+  const t=audio.currentTime+at,o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+d)}catch(e){}}
+// paper: a short burst of filtered noise
+function paper(d,from,to){if(mute)return;try{audio||=new(window.AudioContext||window.webkitAudioContext)();audio.resume();
+  const sr=audio.sampleRate,b=audio.createBuffer(1,sr*d|0,sr),x=b.getChannelData(0);
+  for(let i=0;i<x.length;i++){const k=i/x.length;x[i]=(Math.random()*2-1)*Math.sin(Math.PI*Math.sqrt(k))*(1-k)*(Math.random()<.06?1.8:.7)}
+  const n=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain(),t=audio.currentTime;n.buffer=b;f.type="bandpass";f.Q.value=.8;
+  f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.value=.5;n.connect(f);f.connect(g);g.connect(audio.destination);n.start()}catch(e){}}
+function fly(c,a,b){if(!a||!b)return;const e=document.createElement("div");face(e,c,"");
+  Object.assign(e.style,{position:"fixed",left:0,top:0,margin:0,zIndex:200,pointerEvents:"none"});document.body.appendChild(e);
+  e.animate([{transform:`translate(${a.left}px,${a.top}px) rotate(-12deg)`},{transform:`translate(${b.left}px,${b.top}px) rotate(6deg)`}],{duration:750,easing:"cubic-bezier(.2,.8,.2,1)",fill:"forwards"}).onfinish=()=>e.remove()}
+const rect=el=>el&&el.getBoundingClientRect();
+const tune=a=>a.forEach((f,i)=>beep(f,.2,i*.09));
+const picked=()=>P[0].hand.filter(c=>sel.has(c.id));
+function drag(el,c){el.onpointerdown=e=>{const x=e.clientX;let moved=false;const y=e.clientY;el.setPointerCapture(e.pointerId);dragging=true;const base=el.style.transform;
+  el.onpointermove=m=>{if(Math.hypot(m.clientX-x,m.clientY-y)>8)moved=true;if(moved){el.style.transform=`translate(${m.clientX-x}px,${m.clientY-y}px)`;el.style.zIndex=99}};
+  el.onpointerup=u=>{dragging=false;el.onpointermove=null;
+    if(moved&&y-u.clientY>80&&!over&&!turn&&drawn){sel=new Set([c.id]);$("drop").onclick();return}
+    if(moved){const h=P[0].hand,others=[...$("hand").children].filter(k=>k!==el);
+      const to=others.filter(k=>{const r=k.getBoundingClientRect();return r.left+r.width/2<u.clientX}).length;
+      h.splice(h.indexOf(c),1);h.splice(to,0,c);const l=h[to-1],r=h[to+1];c.g=l&&r&&l.g===r.g?l.g:0;beep(300,.05)}
+    else{sel.has(c.id)?sel.delete(c.id):sel.add(c.id);beep(660,.04)}
+    render()};
+  el.onpointercancel=()=>{dragging=false;el.style.transform=base;render()}}}
+function render(){const p=P[0],seen=p.open||over,mine=!over&&!turn&&drawn;
+  $("info").textContent=`Tiplu: ${seen?N(tip):"hidden"} · Your pairs: ${pairs(p.hand)} · Your points: ${seen?points(p):"?"}`;
+  const spots={1:[[50,2]],2:[[25,4],[75,4]],3:[[13,30],[50,2],[87,30]],4:[[11,42],[30,3],[70,3],[89,42]]}[P.length-1];
+  $("bots").innerHTML=P.slice(1).map((b,i)=>`<div class="box ${turn===i+1&&!over?"on":""}" style="left:${spots[i][0]}%;top:${spots[i][1]}%"><div class="av">${["🦊","🐼","🦉","🐯"][i]}</div><b>${b.name}</b> · ${b.hand.length}<br>${b.melds.map(t=>`<span class="m">${t.map(N).join(" ")}</span>`).join("")}${b.open==="dub"?"Dublee":""}</div>`).join("");
+  $("stock").textContent=stock.length;face($("disc"),pile[pile.length-1],"");
+  $("msg").textContent=over?"Game over. Press New Hand.":turn?`${P[turn].name} is playing…`:drawn?"Pick a card and discard":"Tap the deck or the discard";
+  $("seq").disabled=!mine||!!p.open||sel.size!==9||!solve(picked(),3,pure,true);
+  $("dub").disabled=!mine||!!p.open||sel.size!==14||pairs(picked())!==7;
+  $("drop").disabled=!mine||sel.size!==1;
+  $("fin").disabled=!mine||!finishCard(p);
+  if(dragging)return;$("hand").innerHTML="";
+  p.hand.forEach(c=>{const el=document.createElement("div");face(el,c,(sel.has(c.id)?"sel ":"")+(fresh===c.id?"new ":"")+(seen&&maal(c)?"maal":""));drag(el,c);$("hand").appendChild(el)});
+  const gap=i=>i&&p.hand[i].g!==p.hand[i-1].g,gaps=p.hand.filter((c,i)=>gap(i)).length,k=$("hand").children,n=k.length,w=Math.min($("hand").clientWidth-20,900),step=Math.min(40,(w-66-gaps*18)/(n-1||1));
+  [...k].forEach((e,i)=>{e.style.marginLeft=i?step-66+(gap(i)?18:0)+"px":0;e.style.transform=`rotate(${(i-(n-1)/2)*.7}deg)`})}
+// tap a pile, or drag its card to any spot in your hand
+for(const [id,fromPile] of [["stock",false],["disc",true]]){const el=$(id);el.onpointerdown=e=>{
+  if(over||turn||drawn)return;el.setPointerCapture(e.pointerId);let ghost;
+  el.onpointermove=m=>{if(!ghost&&Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<8)return;
+    if(!ghost){ghost=document.createElement("div");face(ghost,fromPile?pile[pile.length-1]:null,"");
+      Object.assign(ghost.style,{position:"fixed",zIndex:200,pointerEvents:"none"});document.body.appendChild(ghost)}
+    ghost.style.left=m.clientX-33+"px";ghost.style.top=m.clientY-46+"px"};
+  el.onpointerup=u=>{el.onpointermove=null;if(!ghost)return draw(fromPile);ghost.remove();
+    if(u.clientY>rect($("hand")).top-20)draw(fromPile,[...$("hand").children].filter(k=>{const r=rect(k);return r.left+r.width/2<u.clientX}).length)};
+  el.onpointercancel=()=>{el.onpointermove=null;ghost&&ghost.remove()}}}$("new").onclick=start;
+$("seq").onclick=()=>{open(P[0],solve(picked(),3,pure,true));sel.clear();render()};
+$("dub").onclick=()=>{dublee(P[0]);render()};
+$("fin").onclick=()=>win(P[0],"all melded");
+$("drop").onclick=()=>{const h=P[0].hand,i=h.findIndex(c=>sel.has(c.id));if(i<0)return;const from=rect($("hand").children[i]),[c]=h.splice(i,1);fly(c,from,rect($("disc")));pile.push(c);record("You",c);sel.clear();paper(.24,3500,900);log(`You discarded ${N(c)}.`);if(!h.length)return win(P[0],"no cards left");next()};
+let groups=0;$("grp").onclick=()=>{const g=picked();if(!g.length)return;const h=P[0].hand,at=h.indexOf(g[0]),id=g.every(c=>c.g&&c.g===g[0].g)?0:++groups;
+  g.forEach(c=>c.g=id);const rest=h.filter(c=>!sel.has(c.id));rest.splice(at,0,...g);P[0].hand=rest;sel.clear();paper(.18,1800,4200);render()};
+$("snd").onclick=e=>{mute=!mute;e.target.textContent=mute?"🔇":"🔊"};onresize=render;start();
+</script></body></html>
